@@ -4,84 +4,78 @@ using Microsoft.AspNetCore.Mvc;
 [Route("api/[controller]")]
 public class ContasController : ControllerBase
 {
-    private static readonly List<Conta> _contas = new()
+    private readonly IContaService _service;
+
+    public ContasController(IContaService service)
     {
-        new Conta{Id = 1, ClienteId = 1, Numero = 10, Tipo = "Corrente", Saldo = 1500m},
-        new Conta{Id = 2, ClienteId = 2, Numero = 20, Tipo = "Poupanca", Saldo = 15000000m}
-    };
-
-    public record ValorDto(decimal valor);
-
-    private static int _proximoId = 3;
+        _service = service;
+    }
 
     [HttpGet]
-    public ActionResult<List<Conta>> GetTodas([FromQuery] string? tipo)
-    {
-        if (string.IsNullOrEmpty(tipo))
-        {
-            return Ok(_contas);
-        }
-        var filtradas = _contas.Where(c => c.Tipo == tipo).ToList();
-        return Ok(filtradas);
-    }
+    public async Task<ActionResult<List<ContasDto>>> Get() => Ok( await _service.GetTodasAsync());
 
     [HttpGet("{id:int}")]
-    public ActionResult<Conta> GetPorId(int id)
-    {
-        var conta = _contas.FirstOrDefault(c => c.Id == id);
-        if (conta == null)
-        {
-            return NotFound();
-        }
-        return Ok(conta);
-    }
+    public async Task<ActionResult<ContaResponseDto>> GetPorId(int id) => Ok(await _service.GetPorIdAsync(id));
+
+    // [HttpGet("clientes/{clienteId:int}/emprestimos")]
+    // public async Task<ActionResult<List<Emprestimo>>> GetEmprestimosPorCliente(int clienteId)
+    // {
+    //     var cliente = await _db.Clientes.FindAsync(clienteId);
+    //     if (cliente == null)
+    //     {
+    //         return NotFound();
+    //     }
+    //     var emprestimos = await _db.Emprestimos.Where(e => e.ClienteId == cliente.Id).ToListAsync();
+    //     return Ok(emprestimos);
+    // } 
 
     [HttpPost]
-    public ActionResult<Conta> Criar(Conta nova)
+    public async Task<ActionResult<ContasDto>> Criar(ContasDto nova)
     {
-        nova.Id = _proximoId++;
-        _contas.Add(nova);
-        return CreatedAtAction(nameof(GetPorId), new {id = nova.Id}, nova);
+        var conta = await _service.CriarAsync(nova);
+        return CreatedAtAction(nameof(GetPorId), new {id = conta.Numero}, conta);
     }
 
-    [HttpPost("{id:int}/depositar")]
-    public ActionResult<Conta> Depositar(int id, ValorDto valor)
-    {
-        var conta = _contas.FirstOrDefault(c => c.Id == id);
-        if (conta == null)
-        {
-            return NotFound();
-        }
-        if (valor.valor <= 0)
-        {
-            return BadRequest("O valor do depósito deve ser maior que zero.");
-        }
+
+    // [HttpPost("{id:int}/depositar")]
+    // public ActionResult<Conta> Depositar(int id, ValorDto valor)
+    // {
+    //     var conta = _contas.FirstOrDefault(c => c.Id == id);
+    //     if (conta == null)
+    //     {
+    //         return NotFound();
+    //     }
+    //     if (valor.valor <= 0)
+    //     {
+    //         return BadRequest("O valor do depósito deve ser maior que zero.");
+    //     }
         
-        conta.Saldo += valor.valor;
-        return Ok(conta);
-    }
+    //     conta.Saldo += valor.valor;
+    //     return Ok(conta);
+    // }
 
-    [HttpPut("{id:int}")]
-    public IActionResult Atualizar(int id, Conta dados)
-    {
-        var conta = _contas.FirstOrDefault(c => c.Id == id);
-        if (conta == null)
-        {
-            return NotFound();
-        }
-        conta.Tipo = dados.Tipo;
-        conta.Saldo = dados.Saldo;
-        conta.Ativa = dados.Ativa;
-        return Ok(conta);
-    }
+    // [HttpPut("{id:int}")]
+    // public IActionResult Atualizar(int id, Conta dados)
+    // {
+    //     var conta = _contas.FirstOrDefault(c => c.Id == id);
+    //     if (conta == null)
+    //     {
+    //         return NotFound();
+    //     }
+    //     conta.Tipo = dados.Tipo;
+    //     conta.Saldo = dados.Saldo;
+    //     conta.Ativa = dados.Ativa;
+    //     return Ok(conta);
+    // }
 
     [HttpDelete("{id:int}")]
-    public IActionResult Remover(int id){
-        var conta = _contas.FirstOrDefault(c => c.Id == id);
-        if(conta == null){
+    public async Task<IActionResult> Remover(int id){
+        var conta = await _service.RemoverAsync(id);
+        if (!conta)
+        {
             return NotFound();
-        }
-        _contas.Remove(conta);
-        return NoContent();   
+        }  
+        return NoContent();
     }
+
 }
