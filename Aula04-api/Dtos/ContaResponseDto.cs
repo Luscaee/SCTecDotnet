@@ -1,0 +1,1 @@
+public record ContaResponseDto(int Id, int Numero, string Tipo, decimal Saldo);
